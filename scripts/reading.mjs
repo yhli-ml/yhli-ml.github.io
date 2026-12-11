@@ -110,7 +110,7 @@ Return:
 - link: the canonical source URL. If none is given, search the web. For papers prefer the arXiv abstract page (https://arxiv.org/abs/…) or the official proceedings page; for posts, the original post. Return "" rather than guess.
 - by: a short author line: "Surname et al., Venue Year" for papers with 3+ authors, "A and B, Year", or the person/organisation for posts.
 - kind: what the source is. If it is several things (a paper with a blog post), pick what the link points to.
-- tags: 1-3 short lowercase topic tags (what it is about, not what kind of thing it is). Reuse tags from this list whenever one fits; add a new tag only if none does: ${vocab.length ? vocab.join(', ') : '(no tags yet)'}
+- tags: 1-3 short lowercase topic tags naming what the work is about (e.g. "transformers", "ai alignment"), not what kind of thing it is. Existing tags: ${vocab.length ? vocab.join(', ') : '(none yet)'}. Use an existing tag only when it accurately describes the work, so that spelling stays consistent; never pick a loosely related existing tag just to avoid a new one.
 - tldr: one sentence of at most 25 words, in the same language as the note, that a reader can skim in a list. Say what the work shows and, if the note has one, the author's own takeaway, stated directly (no "the author thinks"). Never invent opinions the note does not contain. If there is no note, just summarise the work.`;
 }
 
@@ -118,17 +118,21 @@ let aiOff = noAI ? 'turned off with --no-ai' : '';
 
 function askClaude(n, vocab) {
   return new Promise(resolve => {
-    const args = ['-p', prompt(n, vocab), '--model', 'sonnet', '--effort', 'low',
+    const args = ['-p', prompt(n, vocab), '--model', 'sonnet',
       '--tools', 'WebSearch', 'WebFetch', '--allowedTools', 'WebSearch', 'WebFetch',
-      '--strict-mcp-config', '--no-session-persistence', '--output-format', 'json',
+      '--strict-mcp-config', '--no-session-persistence', '--output-format', 'stream-json', '--verbose',
       '--json-schema', JSON.stringify(SCHEMA)];
     execFile('claude', args, { cwd: tmpdir(), timeout: 300_000, maxBuffer: 1 << 24 }, (err, stdout) => {
       if (err && err.code === 'ENOENT') { aiOff = 'the `claude` command was not found'; return resolve(null); }
-      let out;
-      try { out = JSON.parse(stdout); } catch { console.warn(`  could not read Claude's answer for "${n.title}"`); return resolve(null); }
+      // stream-json: one JSON message per line; the last "result" message is the answer.
+      const msgs = String(stdout).split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+      const out = msgs.filter(m => m.type === 'result').pop();
+      if (process.env.READING_DEBUG) msgs.filter(m => m.type === 'assistant').forEach(m => m.message.content
+        .filter(c => c.type === 'tool_use').forEach(c => console.warn('    tool', c.name, JSON.stringify(c.input).slice(0, 400))));
+      if (!out) { console.warn(`  could not read Claude's answer for "${n.title}"`); return resolve(null); }
       if (out.is_error) {
         if (/log ?in/i.test(out.result || '')) aiOff = 'Claude is not logged in (run: claude auth login)';
-        else console.warn(`  Claude failed on "${n.title}": ${out.result}`);
+        else console.warn(`  Claude failed on "${n.title}": ${out.result || out.subtype || ''} ${JSON.stringify(out.errors || out.permission_denials || '')}`.trim());
         return resolve(null);
       }
       let data = out.structured_output;
@@ -151,7 +155,7 @@ async function enrich(notes) {
     if (aiOff) continue;
     console.log(`  asking Claude about "${n.title}" (missing: ${missing.join(', ') || 'title'})`);
     const vocabList = [...vocab.entries()].sort((a, b) => b[1] - a[1]).map(([t]) => t);
-    const r = await askClaude(n, vocabList);
+    const r = (await askClaude(n, vocabList)) || (!aiOff && await askClaude(n, vocabList));
     if (!r) continue;
     if (isUrl(n.title) && clean(r.title)) { if (!n.meta.link) n.meta.link = n.title; n.title = clean(r.title); }
     if (!n.meta.link && isUrl(clean(r.link))) n.meta.link = clean(r.link);
