@@ -1,27 +1,37 @@
-/* Reading page: loads entries from reading.md and renders them.
+/* Reading page: loads notes from reading.md and renders them.
  *
- * Entry format in reading.md (see that file for the full template):
+ * The shortest note in reading.md is a heading plus your thoughts:
  *
- *   ## Title
- *   date: 2026-11-07
- *   type: paper
- *   by: Author et al. 2025
- *   link: https://...
+ *   ## Title of the thing (or just its URL)
+ *   Your thoughts in Markdown…
  *
- *   Notes in Markdown…
+ * scripts/reading.mjs (run by the 23:00 auto-publish) then adds the lines below the heading:
+ *   date, kind, by, link, tags, tldr. Anything you write yourself is kept.
  */
 (() => {
   'use strict';
 
+  /* Comments and reactions use giscus (https://giscus.app), backed by this repo's GitHub Discussions. */
+  const GISCUS = {
+    repo: 'yhli-ml/yhli-ml.github.io',
+    repoId: 'R_kgDOVl_QXA',
+    category: 'Announcements',
+    categoryId: 'DIC_kwDOVl_QXM4DNNFi'
+  };
+
   const $ = id => document.getElementById(id);
   const list = $('rList'), empty = $('rEmpty'), search = $('rSearch'), chips = $('rChips');
-  const META = /^(date|type|by|link)\s*:\s*(.*)$/i;
+  const META = /^(date|kind|type|by|link|tags|tldr)\s*:\s*(.*)$/i;
+  const URL_LINE = /^<?(https?:\/\/\S+?)>?$/i;
 
   let entries = [];
-  let filter = 'all', query = '';
+  let goal = 3;
+  let filter = 'all', query = '', allTags = false;
+  const TOP_TAGS = 10;
 
-  /* ───────── parsing ───────── */
+  /* ───────── parsing (keep slug() identical to scripts/reading.mjs) ───────── */
   const slug = s => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 80) || 'entry';
+  const val = s => (s && s !== '-' ? s : '');
 
   function parseDate(s) {
     const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec((s || '').trim());
@@ -30,15 +40,21 @@
 
   function parse(md) {
     md = md.replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?-->/g, '');
-    const blocks = md.split(/^## +/m).slice(1);
+    const [preamble, ...blocks] = md.split(/^## +/m);
+    const g = /^weekly[ -]goal\s*:\s*(\d+)/im.exec(preamble);
+    if (g && +g[1] > 0) goal = +g[1];
     const seen = {};
     return blocks.map((block, i) => {
       const lines = block.split('\n');
       const title = lines.shift().trim();
       const meta = {};
-      while (lines.length && (lines[0].trim() === '' || META.test(lines[0].trim()))) {
-        const m = META.exec(lines.shift().trim());
-        if (m) meta[m[1].toLowerCase()] = m[2].trim();
+      while (lines.length) {
+        const l = lines[0].trim();
+        let m;
+        if (l === '') lines.shift();
+        else if ((m = META.exec(l))) { lines.shift(); meta[m[1].toLowerCase() === 'type' ? 'kind' : m[1].toLowerCase()] = m[2].trim(); }
+        else if (!meta.link && (m = URL_LINE.exec(l))) { lines.shift(); meta.link = m[1]; }
+        else break;
       }
       let id = slug(title);
       seen[id] = (seen[id] || 0) + 1;
@@ -46,49 +62,75 @@
       return {
         id, title, order: i,
         date: parseDate(meta.date),
-        type: (meta.type || 'note').toLowerCase(),
-        by: meta.by || '', link: meta.link || '',
+        kind: val(meta.kind).toLowerCase(),
+        tags: val(meta.tags).split(',').map(t => t.trim().toLowerCase()).filter(Boolean),
+        tldr: val(meta.tldr), by: val(meta.by), link: val(meta.link),
         body: lines.join('\n').trim()
       };
     }).filter(e => e.title)
       .sort((a, b) => (b.date || 0) - (a.date || 0) || a.order - b.order);
   }
 
-  /* ───────── rendering helpers ───────── */
+  /* ───────── helpers ───────── */
   const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // Join soft line breaks between CJK characters, so wrapped Chinese text gets no stray spaces.
-  const CJK = '\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef';
+  const CJK = '⺀-鿿豈-﫿＀-￯';
   const joinCJK = s => s.replace(new RegExp(`([${CJK}])\\n[ \\t]*(?=[${CJK}])`, 'g'), '$1');
   const md = s => window.marked
     ? window.marked.parse(joinCJK(s))
     : s.split(/\n{2,}/).map(p => `<p>${esc(p)}</p>`).join('');
   const fmt = d => d ? d.toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' }) : '';
   const dayKey = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  const weekStart = d => { const w = new Date(d.getFullYear(), d.getMonth(), d.getDate()); w.setDate(w.getDate() - w.getDay()); return w; };
   const safeUrl = u => /^https?:\/\//i.test(u) ? u : '';
+  const shareUrl = e => new URL(`reading/${encodeURIComponent(e.id)}/`, location.href).href;
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
+  function related(e) {
+    if (!e.tags.length) return [];
+    return entries
+      .filter(o => o !== e)
+      .map(o => ({ o, n: o.tags.filter(t => e.tags.includes(t)).length }))
+      .filter(x => x.n > 0)
+      .sort((a, b) => b.n - a.n || (b.o.date || 0) - (a.o.date || 0))
+      .slice(0, 3).map(x => x.o);
+  }
+
+  /* ───────── rendering ───────── */
   function renderList() {
     const q = query.toLowerCase();
     const shown = entries.filter(e =>
-      (filter === 'all' || e.type === filter) &&
-      (!q || e.title.toLowerCase().includes(q) || e.body.toLowerCase().includes(q) || e.by.toLowerCase().includes(q)));
+      (filter === 'all' || e.tags.includes(filter)) &&
+      (!q || [e.title, e.body, e.by, e.tldr, e.tags.join(' ')].some(s => s.toLowerCase().includes(q))));
 
     list.innerHTML = shown.map(e => {
       const url = safeUrl(e.link);
+      const rel = related(e);
       return `
-      <details class="r-item" id="${e.id}">
+      <details class="r-item" id="${esc(e.id)}">
         <summary>
-          <span class="r-title">${esc(e.title)}</span>
+          <span class="r-head">
+            <span class="r-title">${esc(e.title)}</span>
+            ${e.tldr ? `<span class="r-tldr">${esc(e.tldr)}</span>` : ''}
+          </span>
           <span class="r-date">${fmt(e.date)}</span>
           <span class="r-plus" aria-hidden="true"></span>
         </summary>
         <div class="r-body">
           <p class="r-meta">
-            <span class="hl">${esc(e.type)}</span>
+            ${e.kind ? `<span class="hl">${esc(e.kind)}</span>` : ''}
             ${e.by ? `<span>${esc(e.by)}</span>` : ''}
             ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">open ↗</a>` : ''}
-            <a class="r-anchor" href="#${e.id}" title="Link to this entry">#</a>
+            <span class="r-actions">
+              <button type="button" class="r-share" data-id="${esc(e.id)}" title="Copy a link that previews nicely when shared">share</button>
+              <a class="r-anchor" href="#${esc(e.id)}" title="Link to this note">#</a>
+            </span>
           </p>
+          ${e.tags.length ? `<p class="r-tags">${e.tags.map(t => `<button type="button" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</p>` : ''}
           ${md(e.body)}
+          ${rel.length ? `<div class="r-related"><span class="label">related</span>${rel.map(o =>
+            `<a href="#${esc(o.id)}">${esc(o.title)}</a>`).join('')}</div>` : ''}
+          <div class="r-comments" data-term="${esc(e.title)}"></div>
         </div>
       </details>`;
     }).join('');
@@ -98,27 +140,40 @@
   }
 
   function renderChips() {
-    const types = [...new Set(entries.map(e => e.type))].sort();
-    const all = ['all', ...types];
-    chips.innerHTML = all.map(t =>
-      `<button type="button" data-t="${esc(t)}" class="${t === filter ? 'on' : ''}">${esc(t)}</button>`).join('');
+    const counts = {};
+    entries.forEach(e => e.tags.forEach(t => { counts[t] = (counts[t] || 0) + 1; }));
+    const tags = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
+    if (filter !== 'all' && !counts[filter]) filter = 'all';
+    const shown = allTags ? tags : tags.filter((t, i) => i < TOP_TAGS || t === filter);
+    const hidden = tags.length - shown.length;
+    chips.innerHTML = [`<button type="button" data-t="all" class="${filter === 'all' ? 'on' : ''}">all <span>${entries.length}</span></button>`,
+      ...shown.map(t => `<button type="button" data-t="${esc(t)}" class="${t === filter ? 'on' : ''}">${esc(t)} <span>${counts[t]}</span></button>`),
+      hidden > 0 ? `<button type="button" class="more" data-more="1">+${hidden} more</button>` :
+        allTags && tags.length > TOP_TAGS ? `<button type="button" class="more" data-more="0">fewer</button>` : ''
+    ].join('');
   }
 
   function renderStats() {
     const now = new Date();
     const dated = entries.filter(e => e.date);
     const days = new Set(dated.map(e => dayKey(e.date)));
-    $('rTotal').textContent = entries.length;
-    $('rMonth').textContent = dated.filter(e =>
-      e.date.getFullYear() === now.getFullYear() && e.date.getMonth() === now.getMonth()).length;
-    $('rDays').textContent = days.size;
+    const perWeek = {};
+    dated.forEach(e => { const k = dayKey(weekStart(e.date)); perWeek[k] = (perWeek[k] || 0) + 1; });
 
-    // current streak: consecutive days with an entry, ending today or yesterday
+    const thisWeek = perWeek[dayKey(weekStart(now))] || 0;
+    $('rTotal').textContent = entries.length;
+    $('rDays').textContent = days.size;
+    $('rWeek').innerHTML = `${thisWeek} / ${goal} <span class="r-dots" aria-hidden="true">${
+      Array.from({ length: Math.max(goal, thisWeek) }, (_, i) => `<i class="${i < thisWeek ? 'on' : ''}"></i>`).join('')}</span>`;
+
+    // Weeks in a row that met the goal. The current week counts once it is met; until then it is not a break.
     let streak = 0;
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);
-    while (days.has(dayKey(d))) { streak++; d.setDate(d.getDate() - 1); }
-    $('rStreak').textContent = `${days.size} active day${days.size === 1 ? '' : 's'} · current streak: ${streak} day${streak === 1 ? '' : 's'}`;
+    const w = weekStart(now);
+    if ((perWeek[dayKey(w)] || 0) < goal) w.setDate(w.getDate() - 7);
+    while ((perWeek[dayKey(w)] || 0) >= goal) { streak++; w.setDate(w.getDate() - 7); }
+    const left = goal - thisWeek;
+    $('rStreak').textContent = `${plural(days.size, 'active day')} · ${streak ? `goal met ${plural(streak, 'week')} in a row` : 'weekly goal: ' + goal}` +
+      (left > 0 ? ` · ${left} more this week` : ' · this week done ✓');
   }
 
   function renderHeat() {
@@ -150,6 +205,33 @@
     scroller.scrollLeft = scroller.scrollWidth;
   }
 
+  /* ───────── comments (giscus) ───────── */
+  const isDark = () => {
+    const t = document.documentElement.dataset.theme;
+    return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  };
+  const giscusTheme = () => (isDark() ? 'noborder_dark' : 'noborder_light');
+
+  function loadComments(box) {
+    if (!box || box.dataset.loaded) return;
+    box.dataset.loaded = '1';
+    const s = document.createElement('script');
+    s.src = 'https://giscus.app/client.js';
+    s.async = true;
+    s.crossOrigin = 'anonymous';
+    Object.entries({
+      repo: GISCUS.repo, 'repo-id': GISCUS.repoId, category: GISCUS.category, 'category-id': GISCUS.categoryId,
+      mapping: 'specific', term: box.dataset.term, strict: '1', 'reactions-enabled': '1', 'emit-metadata': '0',
+      'input-position': 'top', theme: giscusTheme(), lang: 'en', loading: 'lazy'
+    }).forEach(([k, v]) => s.setAttribute('data-' + k, v));
+    box.appendChild(s);
+  }
+
+  function syncGiscusTheme() {
+    document.querySelectorAll('iframe.giscus-frame').forEach(f =>
+      f.contentWindow.postMessage({ giscus: { setConfig: { theme: giscusTheme() } } }, 'https://giscus.app'));
+  }
+
   function openHash() {
     const id = decodeURIComponent(location.hash.slice(1));
     const el = id && document.getElementById(id);
@@ -159,11 +241,31 @@
     }
   }
 
+  function setFilter(t) {
+    filter = t; renderChips(); renderList();
+  }
+
   /* ───────── events ───────── */
   search.addEventListener('input', () => { query = search.value.trim(); renderList(); });
   chips.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    filter = b.dataset.t; renderChips(); renderList();
+    if (b.dataset.more) { allTags = b.dataset.more === '1'; renderChips(); } else setFilter(b.dataset.t);
+  });
+  list.addEventListener('toggle', e => {
+    if (e.target.open) loadComments(e.target.querySelector('.r-comments'));
+  }, true);
+  list.addEventListener('click', e => {
+    const tag = e.target.closest('.r-tags button');
+    if (tag) { setFilter(tag.dataset.t); list.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    const share = e.target.closest('.r-share');
+    if (share) {
+      const entry = entries.find(x => x.id === share.dataset.id);
+      const url = shareUrl(entry);
+      const done = () => { share.textContent = 'link copied'; setTimeout(() => { share.textContent = 'share'; }, 1600); };
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title: entry.title, url }).catch(() => {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => prompt('Copy this link:', url));
+      else prompt('Copy this link:', url);
+    }
   });
   $('rRandom').addEventListener('click', () => {
     if (!entries.length) return;
@@ -175,6 +277,11 @@
     el.open = true;
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
+  $('rSuggestBtn').addEventListener('click', ev => {
+    ev.currentTarget.hidden = true;
+    loadComments($('rSuggest'));
+  });
+  $('themeToggle').addEventListener('click', () => setTimeout(syncGiscusTheme, 0));
   window.addEventListener('hashchange', openHash);
 
   /* ───────── load ───────── */

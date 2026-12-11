@@ -1,6 +1,6 @@
 # 如何编辑这个网站
 
-网站是纯静态的 HTML/CSS/JS，没有构建步骤。把改动 push 到 `main` 分支，GitHub Pages 会自动发布，
+网站是纯静态的 HTML/CSS/JS。唯一的「构建」是 reading 笔记的补全脚本，由每天 23:00 的自动发布顺带运行。把改动 push 到 `main` 分支，GitHub Pages 会自动发布，
 通常 1–2 分钟后在 <https://yhli-ml.github.io> 生效（浏览器有缓存的话强制刷新一下）。
 
 ## 文件一览
@@ -10,6 +10,7 @@
 | `index.html` | 主页的所有文字：about、currently 卡片、research interests、story 时间线、publications、honors、service |
 | `reading.md` | reading 页面的全部笔记，**写随笔只需要改这一个文件** |
 | `reading.html` / `reading.js` | reading 页面的结构和逻辑，一般不用动 |
+| `scripts/reading.mjs` | 补全 reading 笔记（日期、链接、标签、TL;DR），生成 `feed.xml` 和 `reading/` 分享页 |
 | `style.css` | 颜色、字体、布局 |
 | `script.js` | 主页上三个交互小图的逻辑 |
 
@@ -41,7 +42,7 @@ git push
 
 ### 每天 23:00 自动发布（本机）
 
-这台 Mac 上设置了一个定时任务：**每天 23:00** 自动把本地仓库里的所有改动 commit 并 push。
+这台 Mac 上设置了一个定时任务：**每天 23:00** 先同步 GitHub 上的改动，再补全 reading 笔记，然后把所有改动 commit 并 push。
 所以在本地改完可以不用管，当晚会自动上线；想马上发布的话，照常手动 push 即可。
 
 - 它会先同步 GitHub 网页上做过的改动；如果两边改了同一处导致冲突，它会放弃这次 push，
@@ -60,23 +61,65 @@ git push
 
 ## 写一条 reading 随笔
 
-在 `reading.md` 里加一段（放在文件开头说明的下面即可，页面会按日期自动排序）：
+在 `reading.md` 里加一段，放在开头说明下面任何位置都行（页面按日期自动排序）。**只需要标题和想法**：
 
 ```markdown
-## 论文 / 文章 / 书的标题
-date: 2026-11-07
-type: paper
-by: Author et al. 2025
-link: https://arxiv.org/abs/xxxx.xxxxx
-
-随笔正文，支持 Markdown：**加粗**、*斜体*、[链接](https://example.com)、列表、> 引用。
-可以写多段，中英文都可以。
+## Releasing the Inner Jev
+直接 fine-tune 就赢了，专门的架构意义何在？……
 ```
 
-- 只有 `## 标题` 是必须的，其余几行都可以省略。
-- `date` 用 `YYYY-MM-DD`，会计入统计和阅读日历。
-- `type` 是分类（paper / blog / book / talk / note…），筛选按钮按你用过的 type 自动生成；不写默认是 note。
-- 每条笔记都有自己的链接，例如 `https://yhli-ml.github.io/reading.html#标题转成的id`，展开后点右侧的 `#` 就能得到。
+标题也可以直接是链接：
+
+```markdown
+## https://arxiv.org/abs/2610.17205
+随笔正文，支持 Markdown，中英文都可以。
+```
+
+每天 23:00 自动发布时，`scripts/reading.mjs` 会让 Claude 补上其余几行，再一起发布：
+
+```markdown
+## Releasing the Inner Jev
+date: 2026-12-11
+kind: paper
+by: Geuter et al., 2026
+link: https://arxiv.org/abs/2610.17205
+tags: decision models, fine-tuning
+tldr: 一句话总结，显示在列表里
+
+直接 fine-tune 就赢了……
+```
+
+- **你自己写了的行，脚本永远不改。** 觉得 Claude 补得不对，直接改那一行就行。想让某一行空着，写成 `tldr: -`。
+- 标题是链接的话，Claude 会换成真正的标题。
+- `tags` 是主题，页面上的筛选按钮由它生成。一条笔记可以属于好几个主题，Claude 会优先用已有的标签，避免越来越乱。
+- `kind`（paper / blog / book / talk…）只是个小标签，不再用来筛选，所以「它到底算 paper 还是 blog」不用纠结。
+- 在 GitHub 网页或手机上写的笔记也一样，当晚 23:00 会被补全。
+- 想马上补全并预览：在仓库里运行 `node scripts/reading.mjs`，然后照常预览、push。
+- `reading.md` 最上面的 `weekly goal: 3` 是每周目标篇数，页面显示本周进度和连续达标的周数。
+
+**第一次使用前**，需要让这台 Mac 上的 `claude` 命令登录一次（用的是你的 Claude 账号，不需要 API key）：
+
+```sh
+claude auth login
+```
+
+没登录时脚本会跳过 Claude 这一步，只补日期，笔记照常发布。
+
+同一次运行还会生成：
+
+- `feed.xml`：RSS 订阅，页面上有链接。
+- `reading/<id>/index.html`：每条笔记的分享页。展开笔记点 **share** 会复制这个链接，
+  发到 X、Slack、微信时会显示标题和 TL;DR 预览，点开后跳到对应的笔记。
+
+这些文件是自动生成的，不用手动改。
+
+### 评论和点赞
+
+每条笔记展开后，底部是评论区（[giscus](https://giscus.app)），读者用 GitHub 账号登录后可以评论、点表情。
+页面最下面还有一个 **suggest a read** 讨论串，别人可以推荐你读什么。
+
+- 评论保存在本仓库的 **Discussions** 里，有新评论时 GitHub 会通知你；删评论、封人也在那里操作。
+- 评论串按笔记标题对应。**改了标题，旧评论就不会再显示**（还在 Discussions 里），所以发布后尽量别改标题。
 
 ## 改主页上的其他内容
 
