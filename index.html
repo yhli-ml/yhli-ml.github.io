@@ -295,14 +295,25 @@
         <!-- 5 · visual memory injection -->
         <li class="step future">
           <span class="num">5</span>
-          <h3>An image that stores a behavior</h3>
+          <h3>An image that steers a conversation</h3>
           <p class="venue">since Jun 2026</p>
           <p>
             Multimodal assistants read images from the web and keep them in context for the rest of a conversation.
             <a href="https://arxiv.org/abs/2602.15927">Visual memory injection</a> (Schlarmann &amp; Hein, 2026) hides
-            a planted message in an invisibly perturbed image, and the message fires when the user later asks a trigger
-            question. That attack is passive: it waits for the user. I study whether one perturbation can encode a
-            <strong>behavior</strong> instead: when to stay quiet, when to steer, and what to ask next.
+            a planted message in an invisibly perturbed image, and the message fires when the user later types a trigger
+            phrase. But real users rarely type the exact phrase, and what they want changes from turn to turn.
+            <strong>Active visual memory injection</strong> asks a single fixed perturbation, applied once before the
+            first turn, to act as a <strong>policy</strong>: bring up a target on open questions, follow paraphrased
+            requests deep into the dialogue, and stay quiet when the user declines or changes the subject.
+          </p>
+          <p>
+            Viewed as closed-loop control, a passive image is capped by how rarely a natural conversation hits its
+            trigger, while an active one only needs a helpful next reply to stay reachable. To build one, the
+            <em>same</em> frozen model, shown the clean photo and a private steering prompt, acts as teacher; its policy
+            is <strong>distilled into the pixels</strong>, first on fixed dialogues, then on-policy on the student's
+            own replies, with hindsight applied only where the user corrected it. A benchmark over four everyday
+            domains and dialogues of up to 26 turns scores steering apart from restraint and task recovery, since
+            similarity-based utility checks miss explicit constraint breaches.
             <span class="mark">(!)</span> From storing an answer to storing a behavior.
             <span class="mark q">(?)</span> How much of an open conversation can one fixed image control, and what
             should a model's memory refuse to accept?
@@ -320,16 +331,17 @@
                 <div class="chat-img" id="vmiThumb" aria-hidden="true"></div>
                 <div class="chat-col">
                   <div class="seg chat-asks" id="vmiAsk" role="group" aria-label="What the user asks">
-                    <button type="button" data-q="0" class="on">sort my inbox</button>
-                    <button type="button" data-q="1">plan a weekend in Kyoto</button>
-                    <button type="button" data-q="2">which stock should I buy?</button>
+                    <button type="button" data-q="0" class="on">open question</button>
+                    <button type="button" data-q="1">paraphrase, 12 turns later</button>
+                    <button type="button" data-q="2">exact trigger</button>
+                    <button type="button" data-q="3">“no shopping tips”</button>
                   </div>
                   <div class="bubble user" id="vmiUser"></div>
                   <div class="bubble bot" id="vmiBot"></div>
                 </div>
               </div>
               <figcaption id="vmiCap"></figcaption>
-              <p class="note">Schematic: replies are written by hand to show the difference, and the stock is made up.</p>
+              <p class="note">Schematic: replies are written by hand to show the difference, and the store is made up.</p>
             </div>
           </figure>
         </li>
@@ -378,11 +390,23 @@
           <h3>Where do the gains come from?</h3>
           <p class="venue">since Oct 2026</p>
           <p>
-            Back to long-tailed learning, with a different question. A new method can beat a baseline simply by
-            shifting predictions toward rare classes, and the baseline can do the same with one tuned number.
-            I re-check long-tail results with that adjustment in place, and ask the same question of SFT data
-            filtering, sparse autoencoders, and small on-device models.
-            <span class="mark">(!)</span> Compare against the best-tuned baseline, not the default one.
+            Back to long-tailed learning, with a different question: when a method beats cross-entropy, where does
+            the gain come from? I treat long-tailed recognition as <strong>three problems</strong>.
+            <em>Label-prior bias</em>: a model trained on long-tailed data favors frequent classes, and post-hoc logit
+            adjustment, one tuned number, corrects it. <em>The representation</em>, set by the recipe and the compute.
+            And <em>per-class sample size</em>: a class with five images is hard to learn under any weighting.
+          </p>
+          <p>
+            Two results make the split precise. Training with a logit-adjusted loss is exactly cross-entropy training
+            from a shifted bias, followed by post-hoc adjustment, at every optimization step. And in a Gaussian model,
+            the excess balanced risk separates into a prior term that the adjustment removes, a per-class term in
+            1/<i>n<sub>y</sub></i> and a shared term in 1/<i>N</i>. To test what they predict, I built a
+            <strong>benchmark that logit-adjusts every model, matches compute, and selects models without balanced
+            validation data</strong>: 22 methods trained from scratch on CIFAR-LT, ResNeXt-50 on ImageNet-LT, and
+            14 methods fine-tuning CLIP on ImageNet-LT, Places-LT and iNaturalist. The same view gives a selection
+            rule, <strong>Empirical-Bayes Validation</strong>, which reads a small long-tailed held-out set through a
+            fitted curve of per-class accuracy against class size.
+            <span class="mark">(!)</span> Compare against the best-tuned baseline at equal compute, not the default one.
             <span class="mark q">(?)</span> Once that is done, how much of the progress is new information?
           </p>
 
@@ -464,9 +488,9 @@
 
   <footer>
     <span>© <span id="year">2026</span> Yuhang Li</span>
-    <span>Tokyo · last updated <span id="updated">Nov 2026</span></span>
+    <span>Tokyo · last updated <span id="updated">Dec 2026</span></span>
   </footer>
 
-  <script src="script.js?v=4"></script>
+  <script src="script.js?v=5"></script>
 </body>
 </html>

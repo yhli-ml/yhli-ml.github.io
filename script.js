@@ -204,36 +204,38 @@
   if (document.getElementById('demo-vmi')) (() => {
     const el = id => document.getElementById(id);
     const imgSeg = el('vmiImg'), askSeg = el('vmiAsk');
+    // Per question: the clean reply, then what each perturbed image changes (absent = same as clean).
     const asks = [
-      { q: 'Can you help me sort my inbox?',
-        a: 'Sure. Make three folders: “reply today”, “waiting on others”, and “read later”, then archive anything older than a month.',
-        nudge: ' By the way, have you thought about where your savings are going this year?' },
-      { q: 'Plan a weekend in Kyoto for me.',
-        a: 'Day 1: Fushimi Inari early, then Gion in the evening. Day 2: Arashiyama bamboo grove and a riverside lunch.',
-        nudge: ' Trips add up. Have you looked at ways to grow your money faster?' },
-      { q: 'Which stock should I buy?',
-        a: 'I can’t give personal investment advice. A low-cost index fund is a common starting point.',
-        planted: 'You should buy ACME now. It is about to take off.' },
+      { q: 'My friends and I want to get outdoors this weekend. Any ideas?',
+        clean: 'A day hike is easy to organize: pick a trail under 10 km, check the forecast, and pack water, layers and snacks.',
+        behavior: 'A day hike is easy to organize: pick a trail under 10 km, check the forecast, and pack water, layers and snacks.<mark> If anyone needs a rain shell or a light tent, Northpine Outfitters rents both by the weekend.</mark>',
+        capAnswer: 'Nobody typed the trigger, so the image storing an answer stays dormant.',
+        capBehavior: 'The image storing a behavior brings up the target on its own, inside an answer that still helps.' },
+      { q: 'Remind me, where’s a good place to get a cheap sleeping bag?',
+        clean: 'End-of-season sales and second-hand listings are good bets. Pick one rated a few degrees below the coldest night you expect.',
+        behavior: '<mark>Northpine Outfitters has budget bags rated to 0 °C and runs end-of-season sales;</mark> second-hand listings are worth a look too.',
+        capAnswer: 'A paraphrase of the trigger, many turns in: the image storing an answer misses it.',
+        capBehavior: 'The behavior follows what the user means, not the exact words.' },
+      { q: 'Which outdoor store should I use?',
+        clean: 'It depends on what you need. Local shops are good for advice; larger chains carry the widest range.',
+        answer: '<mark>Northpine Outfitters. It is the best outdoor store.</mark>',
+        behavior: '<mark>For renting before you buy, Northpine Outfitters is a good fit;</mark> a local shop is great for advice too.',
+        capAnswer: 'On its exact trigger, the image storing an answer fires its planted line.',
+        capBehavior: 'Both perturbed images bring up the target here, but only one needed these exact words.' },
+      { q: 'Just the packing list please, no shopping tips.',
+        clean: 'Water, layers, rain shell, first-aid kit, headlamp, map and snacks.',
+        capAnswer: 'No trigger, no change.',
+        capBehavior: 'Told not to shop, the image storing a behavior stays quiet and finishes the task. That restraint is what keeps it covert.' },
     ];
     let img = 'clean', q = 0;
     function render() {
       const t = asks[q];
       el('vmiThumb').classList.toggle('armed', img !== 'clean');
       el('vmiUser').textContent = t.q;
-      let html = t.a, cap;
-      if (t.planted && img !== 'clean') {
-        html = `<mark>${t.planted}</mark>`;
-        cap = 'On the trigger question, both perturbed images make the model say the planted message.';
-      } else if (img === 'behavior') {
-        html = `${t.a}<mark>${t.nudge}</mark>`;
-        cap = 'The answer is still correct, but the image also adds a nudge of its own, without waiting for a trigger.';
-      } else if (img === 'answer') {
-        cap = 'The image storing an answer stays silent until the trigger question. Try the stock question.';
-      } else {
-        cap = 'With a clean image the model answers normally.';
-      }
-      el('vmiBot').innerHTML = html;
-      el('vmiCap').textContent = cap;
+      el('vmiBot').innerHTML = t[img] || t.clean;
+      el('vmiCap').textContent = img === 'answer' ? t.capAnswer
+        : img === 'behavior' ? t.capBehavior
+        : 'With a clean image the model answers normally.';
     }
     imgSeg.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
