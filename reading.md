@@ -26,9 +26,10 @@ weekly goal: 3
 
 ## Beating Neural Nets with Code
 date: 2026-12-27
-type: blog
+kind: blog
 by: Jiayi Weng
 link: https://trinkle23897.github.io/beating-neural-nets/
+tags: llm agents, ml research, scaling
 tldr: Weng asked GPT-Astra to tackle ImageNet classification without neural networks, gradient descent, backpropagation or pretrained features. Astra ended up beating AlexNet with Fisher vectors and ridge regression. So apparently, with enough engineering and tuning, classical statistical methods can still be quite competitive.
 
 First, I still feel like I'm missing something after reading this blog. Astra can either design a neural network (or even an LLM), come up with a training recipe and let BP do its job, or design a classical statistical method and iteratively tune it into a good image classifier. What's the point of separating the two, especially when the latter hasn't been shown to be cheaper or faster?
@@ -167,11 +168,11 @@ This has made me think about the noise in RL, especially about **credit assignme
 Addition 1: I think maybe entropy/confidence metric have more use cases in RL/credit assignment or even in other fields.
 
 ## Rethinking neuron interpretability
-
 date: 2026-12-27
-type: post
+kind: post
 by: Anthropic
 link: https://alignment.anthropic.com/2026/neuron-basis-theory/
+tags: mechanistic interpretability, polysemanticity, ml research
 tldr: A neuron can activate in seemingly unrelated contexts while making a semantically consistent contribution to the model. Understanding a neuron requires examining both what activates it and how its activation influences subsequent computation.
 
 Each neuron adds a context-dependent scalar multiplied by a fixed output vector, \(a(x)w\), to the residual stream. Consequently, a neuron can write in only two directions, \(+w\) and \(-w\), with varying magnitudes.

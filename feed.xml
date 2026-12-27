@@ -8,6 +8,46 @@
     <description>Papers, posts and books Yuhang Li has read, with a few thoughts on each.</description>
     <language>en</language>
     <item>
+      <title>Beating Neural Nets with Code</title>
+      <link>https://yhli-ml.github.io/reading.html#beating-neural-nets-with-code</link>
+      <guid isPermaLink="false">reading:beating-neural-nets-with-code</guid>
+      <pubDate>Sun, 27 Dec 2026 03:00:00 GMT</pubDate>
+      <category>llm agents</category>
+      <category>ml research</category>
+      <category>scaling</category>
+      <description><![CDATA[<p><em>Weng asked GPT-Astra to tackle ImageNet classification without neural networks, gradient descent, backpropagation or pretrained features. Astra ended up beating AlexNet with Fisher vectors and ridge regression. So apparently, with enough engineering and tuning, classical statistical methods can still be quite competitive.</em></p>
+<p>Jiayi Weng · <a href="https://trinkle23897.github.io/beating-neural-nets/">source</a></p>
+<p>First, I still feel like I&#39;m missing something after reading this blog. Astra can either design a neural network (or even an LLM), come up with a training recipe and let BP do its job, or design a classical statistical method and iteratively tune it into a good image classifier. What&#39;s the point of separating the two, especially when the latter hasn&#39;t been shown to be cheaper or faster?</p>
+<p>I get that Weng is betting on the decreasing cost of intelligence making manual feature engineering scalable again. But wouldn&#39;t the same argument also apply to neural architecture search and training recipe optimization? I still don&#39;t quite understand how this leads us to his conclusion about AGI.</p>
+<p>Second, I find this somewhat related to the recently hyped Weight Space Programming. An agent can write a training recipe and let an optimizer learn the weights. With WSP, the agent directly writes or edits the weights themselves, which, according to Schmidhuber, is also a pretty old idea.</p>
+<p>Similarly, Fisher vectors already powered the runner-up in the 2012 ImageNet competition. So a carefully engineered and tuned version of that approach beating a TorchVision checkpoint of AlexNet doesn&#39;t sound all that surprising to me.</p>
+<p>I mean, had Astra designed and trained a small CNN and achieved the exact same 66% accuracy, would we even be having this conversation about AGI?</p>
+<p>I&#39;d call this a solid demonstration of an AI agent doing applied ML research and engineering. No more than that.</p>
+<p>As for the bigger picture of AGI, whether we&#39;ll eventually get there by having AI directly program intelligence or having AI come up with better ways to train intelligence, I think we still have no clue. At the end of the day, we humans are trained to be intelligent, right, even most of the time, it&#39;s passive.</p>
+<p>Reminds me of that company the other day claiming their agents had trained a model called &quot;Daughter&quot; LOL.</p>]]></description>
+    </item>
+    <item>
+      <title>Rethinking neuron interpretability</title>
+      <link>https://yhli-ml.github.io/reading.html#rethinking-neuron-interpretability</link>
+      <guid isPermaLink="false">reading:rethinking-neuron-interpretability</guid>
+      <pubDate>Sun, 27 Dec 2026 03:00:00 GMT</pubDate>
+      <category>mechanistic interpretability</category>
+      <category>polysemanticity</category>
+      <category>ml research</category>
+      <description><![CDATA[<p><em>A neuron can activate in seemingly unrelated contexts while making a semantically consistent contribution to the model. Understanding a neuron requires examining both what activates it and how its activation influences subsequent computation.</em></p>
+<p>Anthropic · <a href="https://alignment.anthropic.com/2026/neuron-basis-theory/">source</a></p>
+<p>Each neuron adds a context-dependent scalar multiplied by a fixed output vector, \(a(x)w\), to the residual stream. Consequently, a neuron can write in only two directions, \(+w\) and \(-w\), with varying magnitudes.</p>
+<p>Anthropic identifies three patterns of polysemanticity:</p>
+<p>1. <strong>Unrelated inputs, shared output concept.</strong> A neuron promotes “John” in contexts involving both John the Ripper and the author of the fourth Gospel.<br>2. <strong>Unrelated output concepts, opposite signs.</strong> A positive activation promotes “mascara,” while a negative activation promotes “radio.” The two concepts are separable by activation sign.<br>3. <strong>Unrelated output concepts, same sign.</strong> A single activation simultaneously promotes two unrelated concepts, such as Elon Musk and protein translation.</p>
+<p>Type 3 is particularly rare, accounting for approximately <strong>1% or fewer of sampled middle-layer signed output directions</strong> with measurable effects on next-token probabilities. <strong>&lt;u&gt;This supports the hypothesis that each sign typically carries one dominant concept.&lt;/u&gt;</strong> <a href="https://alignment.anthropic.com/2026/neuron-basis-theory/">Anthropic, 2026</a></p>
+<p><strong>Beyond the three types</strong></p>
+<p><strong>A fixed output direction can serve different computational roles across contexts.</strong> Goodfire identified a neuron whose same signed output participates in oral-health and marine-environment computations. Context determines which downstream neurons respond to its signal.</p>
+<p>This introduces another dimension of polysemanticity. A neuron can participate in unrelated computations across different inputs without necessarily promoting both concepts simultaneously. <a href="https://www.goodfire.com/research/neurons-as-an-interpretable-basis/">Goodfire, 2026</a></p>
+<p><strong>Conclusion</strong></p>
+<p>A neuron&#39;s computational behavior is more structured than its diverse activation patterns might suggest. Each activation sign often carries a dominant semantic meaning, while the surrounding network determines how that signal is interpreted and utilized.</p>
+<p><strong>A neuron&#39;s output direction is fixed by its weights, but its functional meaning emerges from its interaction with the rest of the network.</strong></p>]]></description>
+    </item>
+    <item>
       <title>T$^2$PO: Uncertainty-Guided Exploration Control for Stable Multi-Turn Agentic Reinforcement Learning (ICML &#39;26 Spotlight)</title>
       <link>https://yhli-ml.github.io/reading.html#t-2-po-uncertainty-guided-exploration-control-for-stable-multi-turn-agentic-rein</link>
       <guid isPermaLink="false">reading:t-2-po-uncertainty-guided-exploration-control-for-stable-multi-turn-agentic-rein</guid>
@@ -94,9 +134,9 @@
       <category>ml research</category>
       <description><![CDATA[<p><em>Over 70 years of AI, general methods that scale with compute beat built-in human knowledge; ask which ideas still matter at 100× scale.</em></p>
 <p>Rich Sutton, 2019 · <a href="http://www.incompleteideas.net/IncIdeas/BitterLesson.html">source</a></p>
-<p>A short essay arguing that, over 70 years of AI research, general methods that<br><strong>scale with computation</strong> (search and learning) have consistently beaten approaches that build in<br>human knowledge about the domain.</p>
-<p>Why &quot;bitter&quot;: building in our own understanding helps in the short term, but it tends to plateau,<br>and the eventual breakthrough comes from the opposite approach.</p>
-<p>Worth rereading when designing methods: which parts of an idea will still matter when the model<br>and the data are 100× larger?</p>]]></description>
+<p>A short essay arguing that, over 70 years of AI research, general methods that<br><strong>scale with computation</strong> (search and learning) have consistently beaten approaches that build in human knowledge about the domain.</p>
+<p>Why &quot;bitter&quot;: building in our own understanding helps in the short term, but it tends to plateau, and the eventual breakthrough comes from the opposite approach.</p>
+<p>Worth rereading when designing methods: which parts of an idea will still matter when the model and the data are 100× larger?</p>]]></description>
     </item>
     <item>
       <title>Weight-Space-Programming</title>
