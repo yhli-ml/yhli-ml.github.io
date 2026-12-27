@@ -56,14 +56,11 @@ tags: scaling, ml research
 tldr: Over 70 years of AI, general methods that scale with compute beat built-in human knowledge; ask which ideas still matter at 100× scale.
 
 A short essay arguing that, over 70 years of AI research, general methods that
-**scale with computation** (search and learning) have consistently beaten approaches that build in
-human knowledge about the domain.
+**scale with computation** (search and learning) have consistently beaten approaches that build in human knowledge about the domain.
 
-Why "bitter": building in our own understanding helps in the short term, but it tends to plateau,
-and the eventual breakthrough comes from the opposite approach.
+Why "bitter": building in our own understanding helps in the short term, but it tends to plateau, and the eventual breakthrough comes from the opposite approach.
 
-Worth rereading when designing methods: which parts of an idea will still matter when the model
-and the data are 100× larger?
+Worth rereading when designing methods: which parts of an idea will still matter when the model and the data are 100× larger?
 
 ## Stress Testing Chain-of-Thought Monitoring Against  Covert Misalignment
 date: 2026-11-07
@@ -168,3 +165,33 @@ About the most influential part: turn-level re-sampling. I think it is kinda sma
 This has made me think about the noise in RL, especially about **credit assignment** in multi-turn RL (Even I don't know if it is still a hot topic). Maybe it's time to dig into this direction more.
 
 Addition 1: I think maybe entropy/confidence metric have more use cases in RL/credit assignment or even in other fields.
+
+## Rethinking neuron interpretability
+
+date: 2026-12-27
+type: post
+by: Anthropic
+link: https://alignment.anthropic.com/2026/neuron-basis-theory/
+tldr: A neuron can activate in seemingly unrelated contexts while making a semantically consistent contribution to the model. Understanding a neuron requires examining both what activates it and how its activation influences subsequent computation.
+
+Each neuron adds a context-dependent scalar multiplied by a fixed output vector, \(a(x)w\), to the residual stream. Consequently, a neuron can write in only two directions, \(+w\) and \(-w\), with varying magnitudes.
+
+Anthropic identifies three patterns of polysemanticity:
+
+1. **Unrelated inputs, shared output concept.** A neuron promotes “John” in contexts involving both John the Ripper and the author of the fourth Gospel.
+2. **Unrelated output concepts, opposite signs.** A positive activation promotes “mascara,” while a negative activation promotes “radio.” The two concepts are separable by activation sign.
+3. **Unrelated output concepts, same sign.** A single activation simultaneously promotes two unrelated concepts, such as Elon Musk and protein translation.
+
+Type 3 is particularly rare, accounting for approximately **1% or fewer of sampled middle-layer signed output directions** with measurable effects on next-token probabilities. **<u>This supports the hypothesis that each sign typically carries one dominant concept.</u>** [Anthropic, 2026](https://alignment.anthropic.com/2026/neuron-basis-theory/)
+
+**Beyond the three types**
+
+**A fixed output direction can serve different computational roles across contexts.** Goodfire identified a neuron whose same signed output participates in oral-health and marine-environment computations. Context determines which downstream neurons respond to its signal.
+
+This introduces another dimension of polysemanticity. A neuron can participate in unrelated computations across different inputs without necessarily promoting both concepts simultaneously. [Goodfire, 2026](https://www.goodfire.com/research/neurons-as-an-interpretable-basis/)
+
+**Conclusion**
+
+A neuron's computational behavior is more structured than its diverse activation patterns might suggest. Each activation sign often carries a dominant semantic meaning, while the surrounding network determines how that signal is interpreted and utilized.
+
+**A neuron's output direction is fixed by its weights, but its functional meaning emerges from its interaction with the rest of the network.**
