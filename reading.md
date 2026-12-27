@@ -24,6 +24,29 @@ weekly goal: 3
 - 这对 <!- - 和 - -> 之间的内容不会显示在网页上。
 -->
 
+## Beating Neural Nets with Code
+date: 2026-12-27
+type: blog
+by: Jiayi Weng
+link: https://trinkle23897.github.io/beating-neural-nets/
+tldr: Weng asked GPT-Astra to tackle ImageNet classification without neural networks, gradient descent, backpropagation or pretrained features. Astra ended up beating AlexNet with Fisher vectors and ridge regression. So apparently, with enough engineering and tuning, classical statistical methods can still be quite competitive.
+
+First, I still feel like I'm missing something after reading this blog. Astra can either design a neural network (or even an LLM), come up with a training recipe and let BP do its job, or design a classical statistical method and iteratively tune it into a good image classifier. What's the point of separating the two, especially when the latter hasn't been shown to be cheaper or faster?
+
+I get that Weng is betting on the decreasing cost of intelligence making manual feature engineering scalable again. But wouldn't the same argument also apply to neural architecture search and training recipe optimization? I still don't quite understand how this leads us to his conclusion about AGI.
+
+Second, I find this somewhat related to the recently hyped Weight Space Programming. An agent can write a training recipe and let an optimizer learn the weights. With WSP, the agent directly writes or edits the weights themselves, which, according to Schmidhuber, is also a pretty old idea.
+
+Similarly, Fisher vectors already powered the runner-up in the 2012 ImageNet competition. So a carefully engineered and tuned version of that approach beating a TorchVision checkpoint of AlexNet doesn't sound all that surprising to me.
+
+I mean, had Astra designed and trained a small CNN and achieved the exact same 66% accuracy, would we even be having this conversation about AGI?
+
+I'd call this a solid demonstration of an AI agent doing applied ML research and engineering. No more than that.
+
+As for the bigger picture of AGI, whether we'll eventually get there by having AI directly program intelligence or having AI come up with better ways to train intelligence, I think we still have no clue. At the end of the day, we humans are trained to be intelligent, right, even most of the time, it's passive.
+
+Reminds me of that company the other day claiming their agents had trained a model called "Daughter" LOL.
+
 ## The Bitter Lesson
 date: 2026-11-06
 kind: blog
